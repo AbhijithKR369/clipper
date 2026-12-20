@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipper</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --text:#e8eaed; --muted:#9aa0a6; --accent:#ff4d4d; --border:#2a2e37; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .panel { background: var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:20px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
+  input, select, button { font: inherit; border-radius:8px; border:1px solid var(--border); background:#0f1115; color:var(--text); padding:10px 12px; }
+  input[type=url], input[type=text], input[type=file] { width:100%; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; margin-top:12px; align-items:flex-end; }
+  .row > div { flex:1 1 130px; }
+  .source { display:flex; gap:20px; margin-bottom:12px; }
+  .source label { display:flex; gap:6px; align-items:center; font-size:14px; color:var(--text); margin:0; }
+  .source input { width:auto; }
+  .rights { display:flex; gap:8px; align-items:center; margin-top:14px; font-size:14px; color:var(--muted); }
+  .rights input { width:auto; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button.small { padding:8px 12px; cursor:pointer; font-size:14px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .state { display:flex; align-items:center; gap:10px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); flex:none; }
+  .dot.busy { background:#f5b400; animation: pulse 1s infinite; }
+  .dot.done { background:#2ecc71; }
+  .dot.error { background:var(--accent); }
+  @keyframes pulse { 50% { opacity:.3; } }
+  .bar { height:6px; background:var(--border); border-radius:3px; margin-top:12px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition: width .4s; }
+  .meta { color:var(--muted); font-size:13px; margin-top:8px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap:16px; }
+  .clip { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .clip video { width:100%; aspect-ratio: 9 / 16; background:#000; display:block; }
+  .clip .info { padding:12px; }
+  .clip h3 { margin:0 0 6px; font-size:15px; }
+  .clip .why { margin:0 0 8px; font-size:12px; color:var(--muted); }
+  .clip .post { margin:0 0 10px; font-size:13px; line-height:1.4; word-break:break-word; }
+  .clip .tags { color:#7fb3ff; }
+  .clip .btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .clip a { display:inline-block; text-decoration:none; background:var(--accent); color:#fff; padding:8px 12px; border-radius:8px; font-size:14px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clipper</h1>
+  <p class="sub">Give a video. Get vertical Shorts clips with captions and post text.</p>
+
+  <section class="panel">
+    <div class="source">
+      <label><input type="radio" name="source" value="link" checked> Video link</label>
+      <label><input type="radio" name="source" value="upload"> Upload file</label>
+    </div>
+
+    <div id="linkBox">
+      <label for="url">Video link</label>
+      <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
+    </div>
+    <div id="fileBox" class="hidden">
+      <label for="file">Video file (mp4, mov, mkv, webm)</label>
+      <input id="file" type="file" accept=".mp4,.mov,.mkv,.webm,.m4v,video/*">
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="count">Clips</label>
+        <select id="count">
+          <option>3</option><option selected>5</option><option>7</option><option>10</option>
+        </select>
+      </div>
+      <div>
+        <label for="minLen">Min length (sec)</label>
+        <select id="minLen">
+          <option>15</option><option selected>20</option><option>30</option><option>45</option>
+        </select>
+      </div>
+      <div>
+        <label for="maxLen">Max length (sec)</label>
+        <select id="maxLen">
+          <option>30</option><option>45</option><option selected>60</option><option>90</option>
+        </select>
+      </div>
+      <div>
+        <label for="language">Spoken language</label>
+        <select id="language">
+          <option value="">Auto detect</option>
+          <option value="en" selected>English</option>
+          <option value="hi">Hindi</option>
+          <option value="ml">Malayalam</option>
+          <option value="ta">Tamil</option>
+        </select>
+      </div>
+      <div>
+        <label for="mode">Crop style</label>
+        <select id="mode">
+          <option value="face" selected>Follow face</option>
+          <option value="crop">Center crop</option>
+          <option value="blur">Blur background</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div style="flex:3 1 260px">
+        <label for="tags">Required hashtags from campaign (optional)</label>
+        <input id="tags" type="text" placeholder="#brandname #ad">
+      </div>
+      <div>
+        <button id="start" class="primary" disabled>Make clips</button>
+      </div>
+    </div>
+
+    <div class="rights">
+      <input id="rights" type="checkbox">
+      <label for="rights" style="margin:0">I own this video, or the owner or campaign allows me to clip it.</label>
+    </div>
+  </section>
+
+  <section id="statusPanel" class="panel hidden">
+    <div class="state"><span id="dot" class="dot"></span><strong id="stateText">Starting</strong></div>
+    <div class="bar"><div id="barFill"></div></div>
+    <div id="meta" class="meta"></div>
+  </section>
+
+  <section id="results" class="grid"></section>
+</main>
+
+<script>
+const STEP_PERCENT = { queued: 5, downloading: 20, transcribing: 45, picking: 65, rendering: 75, done: 100, error: 100 };
+const $ = (id) => document.getElementById(id);
+let timer = null;
+
+function source() {
+  return document.querySelector("input[name=source]:checked").value;
+}
+
+function updateStartButton() {
+  const hasSource = source() === "link" ? $("url").value.trim() !== "" : $("file").files.length > 0;
+  $("start").disabled = !(hasSource && $("rights").checked);
+}
+
+function updateSourceBoxes() {
+  $("linkBox").classList.toggle("hidden", source() !== "link");
+  $("fileBox").classList.toggle("hidden", source() !== "upload");
+  updateStartButton();
+}
+
+document.querySelectorAll("input[name=source]").forEach((r) => r.addEventListener("change", updateSourceBoxes));
+$("url").addEventListener("input", updateStartButton);
+$("file").addEventListener("change", updateStartButton);
+$("rights").addEventListener("change", updateStartButton);
+
+function showStatus(job) {
+  $("statusPanel").classList.remove("hidden");
+  const state = job.state;
+  $("stateText").textContent = job.message || state;
+
+  const dot = $("dot");
+  dot.className = "dot " + (state === "done" ? "done" : state === "error" ? "error" : "busy");
+
+  let pct = STEP_PERCENT[state] ?? 5;
+  if (state === "rendering") {
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(job.message || "");
+    if (m) pct = 75 + 22 * ((Number(m[1]) - 1) / Number(m[2]));
+  }
+  $("barFill").style.width = pct + "%";
+
+  const parts = [];
+  if (job.title) parts.push(job.title);
+  if (job.duration) parts.push(Math.round(job.duration / 60) + " min video");
+  $("meta").textContent = parts.join("  |  ");
+}
+
+function renderClips(job) {
+  const box = $("results");
+  box.replaceChildren();
+  for (const c of job.clips || []) {
+    const src = "/jobs/" + job.id + "/clips/" + encodeURIComponent(c.file);
+
+    const card = document.createElement("div");
+    card.className = "clip";
+
+    const video = document.createElement("video");
+    video.controls = true;
+    video.preload = "metadata";
+    video.src = src;
+
+    const info = document.createElement("div");
+    info.className = "info";
+
+    const h = document.createElement("h3");
+    h.textContent = c.title;
+
+    const why = document.createElement("p");
+    why.className = "why";
+    why.textContent = "Score " + c.score + (c.reason ? " | " + c.reason : "");
+
+    const post = document.createElement("p");
+    post.className = "post";
+    const cap = document.createElement("span");
+    cap.textContent = c.caption || c.title;
+    const tagsEl = document.createElement("span");
+    tagsEl.className = "tags";
+    tagsEl.textContent = (c.hashtags || []).join(" ");
+    post.append(cap, document.createElement("br"), tagsEl);
+
+    const btns = document.createElement("div");
+    btns.className = "btns";
+
+    const a = document.createElement("a");
+    a.href = src + "?download=true";
+    a.textContent = "Download";
+
+    const copy = document.createElement("button");
+    copy.className = "small";
+    copy.textContent = "Copy post text";
+    copy.addEventListener("click", async () => {
+      const text = (c.caption || c.title) + "\n" + (c.hashtags || []).join(" ");
+      try {
+        await navigator.clipboard.writeText(text);
+        copy.textContent = "Copied";
+      } catch (e) {
+        copy.textContent = "Copy failed";
+      }
+      setTimeout(() => (copy.textContent = "Copy post text"), 1500);
+    });
+
+    btns.append(a, copy);
+    info.append(h, why, post, btns);
+    card.append(video, info);
+    box.append(card);
+  }
+}
+
+async function poll(jobId) {
+  try {
+    const res = await fetch("/jobs/" + jobId);
+    if (!res.ok) throw new Error("status " + res.status);
+    const job = await res.json();
+    showStatus(job);
+    if (job.state === "done") {
+      renderClips(job);
+      stop();
+    } else if (job.state === "error") {
+      stop();
+    }
+  } catch (e) {
+    $("meta").textContent = "Cannot reach server. Is it running?";
+  }
+}
+
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  updateStartButton();
+}
+
+function watch(jobId) {
+  clearInterval(timer);
+  $("results").replaceChildren();
+  poll(jobId);
+  timer = setInterval(() => poll(jobId), 3000);
+}
+
+function fail(message) {
+  $("statusPanel").classList.remove("hidden");
+  $("dot").className = "dot error";
+  $("stateText").textContent = message;
+  updateStartButton();
+}
+
+$("start").addEventListener("click", async () => {
+  const minLen = Number($("minLen").value);
+  const maxLen = Number($("maxLen").value);
+  if (minLen >= maxLen) {
+    fail("Min length must be smaller than max length");
+    return;
+  }
+
+  $("start").disabled = true;
+  $("results").replaceChildren();
+  $("statusPanel").classList.remove("hidden");
+  $("dot").className = "dot busy";
+  $("barFill").style.width = "3%";
+  $("meta").textContent = "";
+
+  const options = {
+    clips: Number($("count").value),
+    language: $("language").value,
+    mode: $("mode").value,
+    min_len: minLen,
+    max_len: maxLen,
+    tags: $("tags").value.trim(),
+  };
+
+  try {
+    let res;
+    if (source() === "upload") {
+      $("stateText").textContent = "Uploading file...";
+      const fd = new FormData();
+      fd.append("file", $("file").files[0]);
+      for (const [k, v] of Object.entries(options)) fd.append(k, v);
+      res = await fetch("/jobs/upload", { method: "POST", body: fd });
+    } else {
+      $("stateText").textContent = "Starting...";
+      res = await fetch("/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: $("url").value.trim(), ...options, language: options.language || null }),
+      });
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(typeof err.detail === "string" ? err.detail : "request failed");
+    }
+    const { id } = await res.json();
+    try { localStorage.setItem("lastJob", id); } catch (e) {}
+    watch(id);
+  } catch (e) {
+    fail("Could not start: " + e.message);
+  }
+});
+
+// Resume last job after page refresh
+try {
+  const last = localStorage.getItem("lastJob");
+  if (last) watch(last);
+} catch (e) {}
+</script>
+</body>
+</html>
